@@ -2355,6 +2355,7 @@ const GROUPS=[
   ['sub','sermon','🎙️','الوعظات','سجّل الوعظة (على جهازك بس)']]},
  {k:'care',i:'🤝',t:'الافتقاد والمتابعة',s:'مين محتاج افتقاد ومتابعة روحية',items:[
   ['go','dailycall','📞','اتصال الخدام','أهم المخدومين اللي محتاجين تواصل النهارده'],
+  ['go','vloc','📍','سجل الزيارات والموقع','كل الزيارات المسجلة لكل الخدام والمخدومين'],
   ['go','risk','📉','خطر الغياب','مين محتاج افتقاد قبل ما يبعد'],
   ['sub','fu','🤝','تقرير الافتقاد','الاتصالات والزيارات'],
   ['sub','fplan','🗓️','خطة الافتقاد الأسبوعية','توزيع الغايبين على الخدام'],
@@ -2612,7 +2613,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='lbq')
 <script>
 /* ===== v35: حفظ الآيات • طلبات الصلاة • تأمل الخدام • خطة الدرس • مهام • الأسر • نجوم المواظبة • بحث شامل • تنبيه نسخة جديدة • تذكير نسخة احتياطية ===== */
 (()=>{
-const APPV='2026-12-01-4';
+const APPV='2026-12-01-5';
 const K=window.K=window.K||{};
 const ds=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
 const td=()=>ds(new Date());
@@ -3209,6 +3210,57 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-z40]');if(
 document.addEventListener('input',e=>{if(e.target.id==='mlq'){ui.mq=e.target.value}});
 setTimeout(applyTheme,0);setInterval(applyTheme,600000);
 K.applyTheme=applyTheme;
+})();
+</script>
+<script>
+/* ===== v41: سجل الزيارة (وقت + موقع) في ملف كل خادم ومخدوم ===== */
+(()=>{
+const xv=()=>((S.ext=S.ext||{}).vloc=(S.ext||{}).vloc||{});
+const who=id=>{const m=(S.members||[]).find(x=>x.id===id);if(m)return m.name;const s=(S.servants||[]).find(x=>x.id===id);return s?s.name:'—'};
+const fmt=ts=>new Date(ts).toLocaleString('ar-EG',{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
+const mapUrl=(a,b)=>`https://maps.google.com/?q=${a},${b}`;
+const me=()=>{try{return localStorage.getItem('kenisty_myname')||window.TNAME||(window.auth&&auth.currentUser&&auth.currentUser.email)||'خادم'}catch(_){return 'خادم'}};
+const push=(id,rec)=>{const V=xv();(V[id]=V[id]||[]).push(Object.assign({id:'z'+Date.now().toString(36)+Math.random().toString(36).slice(2,4),by:me()},rec));save()};
+
+/* قسم الموقع والوقت اللي بيتضاف أسفل أي ملف */
+const section=id=>{const L=(xv()[id]||[]).slice().sort((a,b)=>b.ts-a.ts).slice(0,12);
+ return `<div class="mt-5 pt-4" style="border-top:1px solid rgba(255,255,255,.12)" data-vloc="${id}">
+ <div class="flex items-center justify-between mb-2"><b>📍 الزيارات والموقع</b><span class="text-xs text-mute">${L.length} زيارة</span></div>
+ <div class="grid grid-cols-2 gap-2">
+  <button data-z41="now" data-id="${id}" class="rounded-xl py-2.5 text-sm font-bold bg-acc text-white">سجّل زيارة الآن</button>
+  <button data-z41="past" data-id="${id}" class="rounded-xl py-2.5 text-sm font-bold border border-line">تسجيل بتاريخ سابق</button>
+ </div>
+ <div class="space-y-2 mt-3">${L.map(r=>`<div class="bg-card border border-line rounded-xl p-2.5 text-sm">
+  <div class="flex justify-between gap-2"><b>${fmt(r.ts)}</b><span class="text-xs text-mute">${esc(r.by||'')}</span></div>
+  ${r.place?`<div class="text-xs mt-1">📌 ${esc(r.place)}</div>`:''}
+  ${r.lat!=null&&!r.hide?`<a href="${mapUrl(r.lat,r.lng)}" target="_blank" rel="noopener" class="text-xs text-acc">🗺 افتح الموقع على الخريطة</a>`:(r.hide?'<div class="text-xs text-mute">الموقع مخفي</div>':'')}
+  ${r.note?`<div class="text-xs text-mute mt-1">${esc(r.note)}</div>`:''}
+  <div class="flex gap-3 mt-1"><button data-z41="hide" data-id="${id}" data-rid="${r.id}" class="text-xs text-mute">${r.hide?'إظهار الموقع':'إخفاء الموقع'}</button><button data-z41="del" data-id="${id}" data-rid="${r.id}" class="text-xs text-bad">حذف</button></div>
+ </div>`).join('')||'<p class="text-xs text-mute">لسه مفيش زيارات مسجلة.</p>'}</div></div>`};
+
+const withLoc=cb=>{if(!navigator.geolocation)return cb(null,'الموقع مش متاح على الجهاز ده');
+ navigator.geolocation.getCurrentPosition(p=>cb({lat:+p.coords.latitude.toFixed(6),lng:+p.coords.longitude.toFixed(6),acc:Math.round(p.coords.accuracy)}),e=>cb(null,e&&e.code===1?'اسمح بالموقع من إعدادات الموبايل':'ما قدرتش أحدد الموقع'),{enableHighAccuracy:true,timeout:9000,maximumAge:60000})};
+const refresh=id=>{const el=document.querySelector(`[data-vloc="${id}"]`);if(!el)return;const t=document.createElement('div');t.innerHTML=section(id);el.replaceWith(t.firstElementChild)};
+
+/* الكشف عن المعرّف عند فتح الملف */
+const attach=(id)=>{const host=$('#sb>div');if(!host||!id)return;if(host.querySelector(`[data-vloc="${id}"]`))return;host.insertAdjacentHTML('beforeend',section(id))};
+const _ns=noteSheet;noteSheet=function(id){_ns(id);setTimeout(()=>attach(id),0)};
+const _sv=svSheet;svSheet=function(id){_sv(id);setTimeout(()=>attach(id),0)};
+
+/* سجل عام لكل الخدام والمخدومين */
+const vLog=()=>{const V=xv();const all=[];Object.keys(V).forEach(id=>(V[id]||[]).forEach(r=>all.push({id,r})));all.sort((a,b)=>b.r.ts-a.r.ts);
+ return `<div class="space-y-2"><div class="text-sm text-mute">كل الزيارات المسجلة لكل الخدام والمخدومين. افتح الملف عشان تشوف التفاصيل.</div>
+ ${all.slice(0,60).map(x=>`<button data-z41="open" data-id="${x.id}" class="w-full bg-card border border-line rounded-xl p-3 text-start"><div class="flex justify-between gap-2"><b class="truncate">${esc(who(x.id))}</b><span class="text-xs text-mute shrink-0">${fmt(x.r.ts)}</span></div><div class="text-xs text-mute mt-1">سجّلها: ${esc(x.r.by||'')}${x.r.place?' · '+esc(x.r.place):''}</div></button>`).join('')||'<p class="text-center text-mute py-8">مفيش زيارات مسجلة لسه.</p>'}</div>`};
+SUBT.vloc='سجل الزيارات والموقع';
+const _vm=vMore;vMore=function(){if(ui.sub==='vloc')return vLog();return _vm()};
+
+document.addEventListener('click',e=>{const b=e.target.closest('[data-z41]');if(!b)return;const a=b.dataset.z41,D=b.dataset;
+ if(a==='now'){b.disabled=true;b.textContent='بسجّل…';withLoc((loc,err)=>{push(D.id,{ts:Date.now(),...(loc||{}),place:'',note:err?'(بدون موقع: '+err+')':''});toast(loc?'اتسجلت الزيارة بالوقت والموقع ✓':'اتسجلت بالوقت. '+(err||''));refresh(D.id)})}
+ else if(a==='past'){const d=prompt('تاريخ الزيارة (YYYY-MM-DD):',new Date().toISOString().slice(0,10));if(!d)return;const t=new Date(d+'T12:00:00');if(isNaN(t))return toast('التاريخ مش صح');const place=prompt('المكان (اختياري):','')||'';push(D.id,{ts:t.getTime(),place});toast('اتسجلت ✓');refresh(D.id)}
+ else if(a==='hide'){const r=(xv()[D.id]||[]).find(x=>x.id===D.rid);if(r){r.hide=!r.hide;save();refresh(D.id)}}
+ else if(a==='del'){if(confirm('حذف الزيارة من السجل؟')){xv()[D.id]=(xv()[D.id]||[]).filter(x=>x.id!==D.rid);save();refresh(D.id)}}
+ else if(a==='open'){const m=(S.members||[]).find(x=>x.id===D.id);if(m)noteSheet(D.id);else svSheet(D.id)}
+});
 })();
 </script>
 </body>
