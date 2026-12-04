@@ -2381,6 +2381,7 @@ const GROUPS=[
   ['sub','bd','🎂','أعياد الميلاد','أسبوع أو شهر أو فترة'],
   ['go','roster','🗓️','جدول الخدمة (الدور)','مين بيخدم إيه كل أسبوع'],
   ['go','mlist','👥','ملفات المخدومين','بحث وفلترة: معرّضين، جدد، أطفال، بدون رقم'],
+  ['go','hymns','🎶','الترانيم','فهرس الترانيم بالبحث والحروف'],
   ['go','lesson','📝','خطة الدرس الأسبوعي','الموضوع والآية والأنشطة'],
   ['go','tasks','✅','مهام الخدام','تكليفات بتاريخ وتذكير'],
   ['sub','trips','🚌','الرحلات والتسجيل','مين اتسجل ومين دفع'],
@@ -2613,7 +2614,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='lbq')
 <script>
 /* ===== v35: حفظ الآيات • طلبات الصلاة • تأمل الخدام • خطة الدرس • مهام • الأسر • نجوم المواظبة • بحث شامل • تنبيه نسخة جديدة • تذكير نسخة احتياطية ===== */
 (()=>{
-const APPV='2026-12-01-5';
+const APPV='2026-12-04-2';
 const K=window.K=window.K||{};
 const ds=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
 const td=()=>ds(new Date());
@@ -3261,6 +3262,78 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-z41]');if(
  else if(a==='del'){if(confirm('حذف الزيارة من السجل؟')){xv()[D.id]=(xv()[D.id]||[]).filter(x=>x.id!==D.rid);save();refresh(D.id)}}
  else if(a==='open'){const m=(S.members||[]).find(x=>x.id===D.id);if(m)noteSheet(D.id);else svSheet(D.id)}
 });
+})();
+</script>
+<script>
+/* ===== v42: الترانيم — فهرس العناوين من hymns/index.json (بدون كلمات) ===== */
+(()=>{
+const DB=()=>new Promise((res,rej)=>{const r=indexedDB.open('kenisty_docs',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const nrm=s=>String(s).replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه');
+const HY={data:null,busy:0,fail:0};
+async function hyLoad(){if(HY.data||HY.busy)return;HY.busy=1;
+ try{const d=await DB();let v=await new Promise(res=>{const q=d.transaction('k').objectStore('k').get('hymns');q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)});
+  if(!v){const r=await fetch('hymns/index.json');if(!r.ok)throw 0;v=await r.json();await new Promise(res=>{const t=d.transaction('k','readwrite');t.objectStore('k').put(v,'hymns');t.oncomplete=res;t.onerror=res})}
+  HY.data=v}catch(_){HY.fail=1}
+ HY.busy=0;if(ui.tab==='more'&&ui.sub==='hymns')render()}
+const vHy=()=>{if(!HY.data){if(!HY.fail)hyLoad();return HY.fail?'<p class="text-center text-mute py-10">ملف الترانيم مش موجود أو محتاج إنترنت أول مرة. تأكد إن hymns/index.json مرفوع.</p>':'<p class="text-center text-mute py-10">جاري التحميل…</p>'}
+ const L=HY.data.letters||[],items=HY.data.items||[],q=(ui.hq||'').trim(),n=nrm(q),lf=ui.hl||0;
+ let list=items.filter(x=>!lf||x.l===lf);
+ if(n.length>=2)list=list.filter(x=>nrm(x.t).includes(n));
+ const shown=list.slice(0,80);
+ return `<div class="space-y-3">
+ <div class="text-xs text-mute">${items.length} ترنيمة. العناوين والروابط فقط، والكلمات بتتفتح من صفحة الموقع.</div>
+ <div class="flex gap-2"><input id="hyq" value="${esc(q)}" placeholder="ابحث باسم الترنيمة" class="flex-1 bg-card border border-line rounded-xl px-3 py-2.5"><button data-z42="hs" class="bg-acc text-white font-bold rounded-xl px-4">بحث</button></div>
+ <div class="flex gap-1.5 overflow-x-auto pb-1">${[{i:0,l:'الكل'}].concat(L.map(x=>({i:x.i,l:x.l}))).map(x=>`<button data-z42="hl" data-k="${x.i}" class="shrink-0 w-9 h-9 rounded-lg text-sm border ${(lf===x.i)||(!lf&&!x.i)?'bg-acc border-acc text-white font-bold':'border-line text-mute bg-card'}">${x.l}</button>`).join('')}</div>
+ <div class="text-xs text-mute">${list.length} نتيجة${list.length>80?' (أول 80 بس، ضيّق البحث)':''}</div>
+ ${shown.map(x=>`<div class="bg-card border border-line rounded-xl px-3 py-2.5 flex items-center gap-3"><div class="flex-1 min-w-0"><div class="font-bold sens truncate">${esc(x.t)}</div><div class="text-[11px] text-mute">${esc(x.l)} · ${x.id}</div></div><a href="${esc(x.u)}" target="_blank" rel="noopener" class="shrink-0 px-3 py-1.5 rounded-lg bg-acc/15 text-acc text-sm">فتح ↗</a></div>`).join('')||'<p class="text-center text-mute py-8">مفيش نتائج</p>'}
+ </div>`};
+SUBT.hymns='الترانيم';
+const _vm=vMore;vMore=function(){if(ui.sub==='hymns')return vHy();return _vm()};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-z42]');if(!b)return;const a=b.dataset.z42;
+ if(a==='hs'){ui.hq=($('#hyq').value||'').trim();render()}
+ else if(a==='hl'){ui.hl=+b.dataset.k;render()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='hyq'){ui.hq=e.target.value.trim();render()}});
+})();
+</script>
+<script>
+/* ===== v43: استيراد الترانيم على جهاز الخادم (محفوظة محليًا فقط، مش بتتنشر) ===== */
+(()=>{
+const DB=()=>new Promise((res,rej)=>{const r=indexedDB.open('kenisty_docs',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const kget=async k=>{const d=await DB();return new Promise(res=>{const q=d.transaction('k').objectStore('k').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)})};
+const kput=async(k,v)=>{const d=await DB();return new Promise(res=>{const t=d.transaction('k','readwrite');t.objectStore('k').put(v,k);t.oncomplete=res;t.onerror=res})};
+const nrm=s=>String(s).replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه');
+const LOC={list:null,open:null};
+const loadLocal=async()=>{if(LOC.list)return;LOC.list=(await kget('hymns_local'))||[];if(ui.tab==='more'&&ui.sub==='hymns')render()};
+
+/* تحويل الملف لترانيم: JSON (مصفوفة أو {items}) أو TXT (كل ترنيمة سطرها الأول العنوان، وبين الترانيم سطر فاضي كبير) */
+function parse(text,name){const s=text.trim();let arr=[];
+ if(s[0]==='['||s[0]==='{'){const j=JSON.parse(s);arr=Array.isArray(j)?j:(j.items||[]);
+  arr=arr.map((x,i)=>({title:String(x.title||x.t||'ترنيمة '+(i+1)),body:String(x.body||x.text||x.b||'')}))}
+ else{arr=s.split(/\n\s*\n\s*\n+/).map(b=>b.trim()).filter(Boolean).map((b,i)=>{const L=b.split('\n');return {title:L[0].trim()||('ترنيمة '+(i+1)),body:L.slice(1).join('\n').trim()}})}
+ return arr.filter(x=>x.body).map((x,i)=>({id:name.replace(/\W+/g,'')+'-'+i,title:x.title,body:x.body}))}
+
+const vLocal=()=>{const L=LOC.list||[],q=(ui.lhq||'').trim(),n=nrm(q);
+ if(LOC.open){const t=L.find(x=>x.id===LOC.open);if(t)return `<div class="space-y-3"><button data-z43="close" class="text-sm text-acc">← كل الترانيم</button><div class="bg-card border border-line rounded-2xl p-4"><h2 class="font-extrabold text-center mb-3">${esc(t.title)}</h2><div class="whitespace-pre-line leading-8 text-[17px]">${esc(t.body)}</div></div></div>`}
+ const list=n.length>=2?L.filter(x=>nrm(x.title).includes(n)):L;
+ return `<div class="space-y-3"><div class="text-xs text-mute">ترانيم محفوظة على جهازك بس (${L.length}). مش بتتنشر ومش بتتزامن.</div>
+ <div class="grid grid-cols-2 gap-2"><button data-z43="file" class="${BTN}">📁 استيراد ملف</button><button data-z43="paste" class="${BTN}">📋 لصق نص</button></div>
+ <input id="hyf" type="file" accept=".json,.txt,text/plain,application/json" class="hidden">
+ ${L.length?`<div class="flex gap-2"><input id="hylq" value="${esc(q)}" placeholder="ابحث في ترانيمي" class="flex-1 bg-card border border-line rounded-xl px-3 py-2.5"><button data-z43="ls" class="bg-acc text-white font-bold rounded-xl px-4">بحث</button></div>`:''}
+ ${list.slice(0,80).map(x=>`<div class="bg-card border border-line rounded-xl px-3 py-2.5 flex items-center gap-2"><button data-z43="open" data-id="${esc(x.id)}" class="flex-1 min-w-0 text-start font-bold truncate sens">${esc(x.title)}</button><button data-z43="del" data-id="${esc(x.id)}" class="text-bad px-2" aria-label="حذف">🗑</button></div>`).join('')||'<p class="text-center text-mute py-6">مفيش ترانيم محفوظة. استورد ملف من موبايلك.</p>'}</div>`};
+const BTN='w-full bg-acc/15 text-acc font-bold rounded-xl py-3 text-sm';
+const _vm=vMore;vMore=function(){if(ui.sub==='hymns'){if(!LOC.list){loadLocal();return _vm().replace('</div>','')+'<p class="text-center text-mute py-4">جاري التحميل…</p>'}return _vm()+'<div class="mt-4 border-t border-line pt-4">'+vLocal()+'</div>'}return _vm()};
+
+async function add(items){if(!items.length)throw new Error('مفيش ترانيم بمحتوى في الملف');const map=new Map((LOC.list||[]).map(x=>[x.id,x]));items.forEach(x=>map.set(x.id,x));LOC.list=[...map.values()];await kput('hymns_local',LOC.list);toast('اتحفظ '+items.length+' ترنيمة على جهازك ✓');render()}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-z43]');if(!b)return;const a=b.dataset.z43;
+ if(a==='file'){const f=$('#hyf');if(f)f.click()}
+ else if(a==='paste'){const t=prompt('الصق نص الترانيم (ترنيمة مفصولة بسطرين فاضيين، أول سطر العنوان):');if(!t)return;try{await add(parse(t,'paste'+Date.now()))}catch(er){toast('تعذّر: '+er.message)}}
+ else if(a==='open'){LOC.open=b.dataset.id;render();scrollTo(0,0)}
+ else if(a==='close'){LOC.open=null;render()}
+ else if(a==='del'){if(confirm('حذف الترنيمة من جهازك؟')){LOC.list=(LOC.list||[]).filter(x=>x.id!==b.dataset.id);await kput('hymns_local',LOC.list);render()}}
+ else if(a==='ls'){ui.lhq=($('#hylq').value||'').trim();render()}});
+document.addEventListener('change',async e=>{if(e.target.id!=='hyf')return;const f=e.target.files&&e.target.files[0];if(!f)return;
+ try{const t=await f.text();await add(parse(t,f.name.replace(/\.\w+$/,'')))}catch(er){toast('تعذّر: '+(er.message||'ملف غلط'))}e.target.value=''});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='hylq'){ui.lhq=e.target.value.trim();render()}});
 })();
 </script>
 </body>
